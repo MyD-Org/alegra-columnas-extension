@@ -100,12 +100,43 @@
       "La factura existe en más de una cuenta. Seleccione cuál imprimir: ",
       ...candidatas.map((x) => {
         const b = el("button", "", `${x.cuenta.alias || x.cuenta.email} (${(x.factura.numberTemplate || {}).fullNumber || x.factura.id})`)
-        b.addEventListener("click", () => dibujar(x.cuenta, x.factura))
+        b.addEventListener("click", () => mostrar(x.cuenta, x.factura))
         return b
       }),
     )
   }
-  dibujar(candidatas[0].cuenta, candidatas[0].factura)
+  mostrar(candidatas[0].cuenta, candidatas[0].factura)
+
+  /** Completa los códigos que faltan y dibuja la tirilla. */
+  async function mostrar(cuenta, f) {
+    await completarCodigos(cuenta, f)
+    dibujar(cuenta, f)
+  }
+
+  /**
+   * La factura guarda una copia del código de cada ítem, y a veces esa copia viene vacía
+   * aunque el producto sí tenga código en Alegra. Para esos ítems se lee el código del
+   * producto (de a 5 por vez, para no chocar con el límite de pedidos de Alegra).
+   * Si la consulta falla, el ítem sale sin código.
+   */
+  async function completarCodigos(cuenta, f) {
+    const codigo = (r) => String((r && r.reference) || r || "").trim()
+    const faltan = [...new Set((f.items || []).filter((it) => it.id && !codigo(it.reference)).map((it) => it.id))]
+    const encontrados = new Map()
+    for (let i = 0; i < faltan.length; i += 5) {
+      await Promise.all(
+        faltan.slice(i, i + 5).map(async (itemId) => {
+          try {
+            const { status, datos } = await TIRILLA_CUENTAS.get(cuenta, `/items/${itemId}`)
+            if (status === 200 && datos && codigo(datos.reference)) encontrados.set(itemId, codigo(datos.reference))
+          } catch {
+            // sin conexión: el ítem queda sin código
+          }
+        }),
+      )
+    }
+    for (const it of f.items || []) if (!codigo(it.reference) && encontrados.has(it.id)) it.reference = encontrados.get(it.id)
+  }
 
   // ── QR ───────────────────────────────────────────────────────────────────
 
