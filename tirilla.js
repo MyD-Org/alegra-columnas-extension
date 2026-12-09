@@ -215,11 +215,14 @@
       const tasaTotal = (it.tax || []).reduce((s, t) => s + (Number(t.percentage) || 0), 0)
       const unit = (Number(it.price) || 0) * (esA ? 1 : 1 + tasaTotal / 100)
       const importe = esA ? neto : neto + impuestos
+      // Código del producto: en la API viene como texto o como { reference }.
+      const ref = String((it.reference && it.reference.reference) || it.reference || "").trim()
       const tasas = (it.tax || []).map((t) => `${num.format(Number(t.percentage) || 0)}%`).join(" + ")
       nodos.push(
         el(
           "div",
           "item",
+          ref ? el("div", "b", ref) : null,
           el("div", "desc", it.name || it.description || ""),
           fila(
             `${num.format(cant)} x ${$(unit)}${desc ? ` (-${num.format(desc)}%)` : ""}${esA && tasas ? ` IVA ${tasas}` : ""}`,
