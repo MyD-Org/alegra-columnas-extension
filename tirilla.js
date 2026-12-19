@@ -28,6 +28,19 @@
   const $ticket = document.getElementById("ticket")
   const $barra = document.getElementById("barra")
 
+  // Chrome ignora `@page { size: 80mm auto }` y usa el papel elegido en su diálogo: si es más
+  // corto que la tirilla, la parte en dos páginas y la impresora deja un hueco en el medio.
+  // Antes de imprimir se fija la página al largo real del ticket (72 mm = ancho imprimible, así
+  // CUPS no la escala), con tope en el papel más largo de la cola (3276 mm).
+  const $pagina = document.head.appendChild(document.createElement("style"))
+  function fijarLargoDePagina() {
+    if ($ticket.hidden) return
+    const mm = $ticket.getBoundingClientRect().height * 25.4 / 96
+    const largo = Math.min(3276, Math.ceil(mm) + 4)
+    $pagina.textContent = `@page { size: 72mm ${largo}mm; margin: 0; }`
+  }
+  window.addEventListener("beforeprint", fijarLargoDePagina)
+
   document.getElementById("imprimir").addEventListener("click", () => window.print())
   document.getElementById("cerrar").addEventListener("click", () => window.close())
 
