@@ -8,6 +8,7 @@
 //  - Alegra POS (pos.alegra.com → Historial de ventas): botón «Tirilla» junto al de imprimir
 //    del detalle de la venta. La pantalla no muestra el id de la factura: lo lee
 //    tirilla-pos-id.js (corre en el mundo de la página) y lo deja en un atributo.
+//  - Alegra POS, modal de fin de venta: «Imprimir tirilla» al lado de su botón «Imprimir».
 // No toca nada de Alegra: solo agrega nodos propios.
 
 ;(() => {
@@ -342,7 +343,52 @@
   const tituloPos = () =>
     [...document.querySelectorAll("p.typography")].find((e) => /^Factura de venta\b/.test(e.textContent.trim()))
 
+  /**
+   * Pide a tirilla-pos-id.js el id de la factura que muestra el componente de `desde`.
+   * Recién vendida, la factura puede tardar unos segundos en tener id (el POS la sincroniza
+   * con Alegra): se reintenta hasta 15 s.
+   */
+  async function idDeFacturaPos(desde) {
+    for (let i = 0; i < 30 && desde.isConnected; i++) {
+      desde.removeAttribute("data-civa-id")
+      desde.dispatchEvent(new CustomEvent("civa-tirilla-pedir-id", { bubbles: true }))
+      const id = desde.getAttribute("data-civa-id")
+      if (id) return { id, numero: desde.getAttribute("data-civa-numero") || "" }
+      if (i === 0) aviso("Esperando que la venta se guarde en Alegra…")
+      await new Promise((r) => setTimeout(r, 500))
+    }
+    aviso("")
+    return null
+  }
+
+  const CLASE_POS_MODAL = "civa-tirilla-pos-modal"
+
+  /** Botones «Imprimir» con texto del POS (el del modal de fin de venta). */
+  function ubicarEnModalPos() {
+    for (const imprimir of document.querySelectorAll("button")) {
+      if (imprimir.textContent.trim() !== "Imprimir" || imprimir.closest("[class*='civa-']")) continue
+      const caja = imprimir.parentElement
+      if (!caja || caja.querySelector("." + CLASE_POS_MODAL)) continue
+      const b = clonarBoton(imprimir, "Imprimir tirilla")
+      b.classList.add(CLASE_POS_MODAL)
+      b.addEventListener("click", async (ev) => {
+        ev.preventDefault()
+        ev.stopPropagation()
+        const contenedor = imprimir.closest("[role='dialog'], .modal, [class*='modal']") || caja
+        const numeroModal = (contenedor.innerText.match(/\b\d{4,5}-\d{8}\b/) || [""])[0]
+        const r = await idDeFacturaPos(imprimir)
+        if (!r) {
+          alert("No se pudo leer la factura de esta venta. Imprímala desde Ingresos → Historial de ventas.")
+          return
+        }
+        abrirTirilla(r.id, numeroModal || r.numero)
+      })
+      imprimir.after(b)
+    }
+  }
+
   function ubicarEnPos() {
+    ubicarEnModalPos()
     const titulo = tituloPos()
     const cabecera = titulo && titulo.closest(".justify-content-between")
     const impresora = cabecera && cabecera.querySelector(".s-wrapper .tabler-icon-printer")
@@ -359,16 +405,11 @@
       ev.stopPropagation()
       const t = tituloPos()
       if (!t) return
-      // tirilla-pos-id.js responde en el acto (el evento es sincrónico) con data-civa-id.
-      t.removeAttribute("data-civa-id")
-      t.dispatchEvent(new CustomEvent("civa-tirilla-pedir-id", { bubbles: true }))
-      const id = t.getAttribute("data-civa-id")
       const numero = (t.textContent.match(/\b\d{4,5}-\d{8}\b/) || [""])[0]
-      if (!id) {
-        alert("No se pudo leer el número interno de la factura. Recargue la página (F5) y vuelva a intentarlo.")
-        return
-      }
-      abrirTirilla(id, numero)
+      idDeFacturaPos(t).then((r) => {
+        if (!r) alert("No se pudo leer el número interno de la factura. Recargue la página (F5) y vuelva a intentarlo.")
+        else abrirTirilla(r.id, numero)
+      })
     })
     caja.after(nueva)
   }
