@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Alegra: columnas de ítems y tirilla",
-  "version": "0.6.4",
-  "description": "Personaliza la grilla de productos de Alegra (columnas con IVA, ocultar y reordenar) e imprime facturas en tirilla de 80 mm.",
+  "version": "0.7.0",
+  "description": "Personaliza la grilla de productos de Alegra (columnas con IVA, ocultar y reordenar) e imprime facturas en tirilla de 80 mm (también en Alegra POS).",
   "permissions": [
     "storage"
   ],
@@ -28,6 +28,25 @@
         "tirilla-boton.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://pos.alegra.com/*"
+      ],
+      "js": [
+        "tirilla-pos-id.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://pos.alegra.com/*"
+      ],
+      "js": [
+        "tirilla-boton.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
@@ -36,7 +55,8 @@
         "tirilla.html"
       ],
       "matches": [
-        "https://app.alegra.com/*"
+        "https://app.alegra.com/*",
+        "https://pos.alegra.com/*"
       ]
     }
   ]

@@ -58,7 +58,8 @@ Chrome (fíjela con el ícono de pieza de rompecabezas).
 
 ## Archivos
 
-- `manifest.json`: Manifest V3, permiso `storage` y content script en `app.alegra.com`.
+- `manifest.json`: Manifest V3, permiso `storage` y content scripts en `app.alegra.com` y `pos.alegra.com` (en el POS solo la tirilla).
+- `tirilla-pos-id.js`: corre en el mundo de la página del POS para leer el id de la factura del detalle (el POS no lo muestra en la URL).
 - `config.js`: catálogo de columnas, pantallas, valores por defecto y lectura/escritura de la config.
 - `content.js`: arma la grilla en la página.
 - `popup.html` / `popup.js`: panel de opciones.

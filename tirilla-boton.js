@@ -5,6 +5,9 @@
 //  - Lista de facturas: opción extra en el menú de los 3 puntos de cada fila. Alegra arma
 //    ese menú recién al abrirlo (td.sm-table-container-td .more-actions > .actions), así
 //    que se agrega cuando aparece. El id sale del enlace de la fila (/invoice/view/id/<id>).
+//  - Alegra POS (pos.alegra.com → Historial de ventas): botón «Tirilla» junto al de imprimir
+//    del detalle de la venta. La pantalla no muestra el id de la factura: lo lee
+//    tirilla-pos-id.js (corre en el mundo de la página) y lo deja en un atributo.
 // No toca nada de Alegra: solo agrega nodos propios.
 
 ;(() => {
@@ -226,8 +229,11 @@
     menu.append(b)
   }
 
+  const EN_POS = location.hostname === "pos.alegra.com"
+
   observador = new MutationObserver(() => {
     if (!vivo()) return apagar()
+    if (EN_POS) return ubicarEnPos()
     if (RUTA.test(location.pathname)) {
       // Alegra puede redibujar la barra y llevarse el botón: se vuelve a crear.
       const b = document.getElementById(ID)
@@ -326,6 +332,50 @@
     const actual = document.getElementById(ID)
     if (enFactura) ubicar(actual || boton())
     if (!enFactura && actual) (actual.closest("." + CLASE_CAJA) || actual).remove()
+  }
+
+  // ── Alegra POS: detalle de la venta en el Historial de ventas ────────────
+
+  const CLASE_POS = "civa-tirilla-pos"
+
+  /** Título «Factura de venta X 00001-00000271» del detalle abierto. */
+  const tituloPos = () =>
+    [...document.querySelectorAll("p.typography")].find((e) => /^Factura de venta\b/.test(e.textContent.trim()))
+
+  function ubicarEnPos() {
+    const titulo = tituloPos()
+    const cabecera = titulo && titulo.closest(".justify-content-between")
+    const impresora = cabecera && cabecera.querySelector(".s-wrapper .tabler-icon-printer")
+    const caja = impresora && impresora.closest(".w-fit")
+    if (!caja || cabecera.querySelector("." + CLASE_POS)) return
+    const nueva = caja.cloneNode(true)
+    nueva.classList.add(CLASE_POS)
+    const b = nueva.querySelector("button")
+    b.classList.remove("s-btn--only-icon")
+    b.replaceChildren("Tirilla")
+    b.title = "Imprimir esta factura en formato ticket de 80 mm"
+    b.addEventListener("click", (ev) => {
+      ev.preventDefault()
+      ev.stopPropagation()
+      const t = tituloPos()
+      if (!t) return
+      // tirilla-pos-id.js responde en el acto (el evento es sincrónico) con data-civa-id.
+      t.removeAttribute("data-civa-id")
+      t.dispatchEvent(new CustomEvent("civa-tirilla-pedir-id", { bubbles: true }))
+      const id = t.getAttribute("data-civa-id")
+      const numero = (t.textContent.match(/\b\d{4,5}-\d{8}\b/) || [""])[0]
+      if (!id) {
+        alert("No se pudo leer el número interno de la factura. Recargue la página (F5) y vuelva a intentarlo.")
+        return
+      }
+      abrirTirilla(id, numero)
+    })
+    caja.after(nueva)
+  }
+
+  if (EN_POS) {
+    ubicarEnPos()
+    return
   }
 
   // Alegra es una SPA: la URL cambia sin recargar.

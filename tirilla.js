@@ -14,13 +14,16 @@
   const auto = params.get("auto") !== "0"
   // Dentro del recuadro que abre tirilla-boton.js sobre Alegra (iframe): sin barra propia;
   // al terminar de imprimir (o cancelar) le pide a Alegra que cierre el recuadro.
-  const enRecuadro = params.get("modal") === "1" && window.parent !== window
-  const avisarAlegra = (accion) => window.parent.postMessage({ civaTirilla: accion }, "https://app.alegra.com")
+  // Se abre sobre Alegra (app.alegra.com) o sobre Alegra POS (pos.alegra.com).
+  const ORIGENES = ["https://app.alegra.com", "https://pos.alegra.com"]
+  const origenPadre = (location.ancestorOrigins && location.ancestorOrigins[0]) || ""
+  const enRecuadro = params.get("modal") === "1" && window.parent !== window && ORIGENES.includes(origenPadre)
+  const avisarAlegra = (accion) => window.parent.postMessage({ civaTirilla: accion }, origenPadre)
   if (enRecuadro) {
     document.documentElement.classList.add("en-recuadro")
     window.addEventListener("afterprint", () => avisarAlegra("cerrar"))
     window.addEventListener("message", (e) => {
-      if (e.origin === "https://app.alegra.com" && e.data && e.data.civaTirilla === "imprimir") window.print()
+      if (e.origin === origenPadre && e.data && e.data.civaTirilla === "imprimir") window.print()
     })
   }
 
