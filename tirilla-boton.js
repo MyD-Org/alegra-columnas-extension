@@ -409,6 +409,27 @@
       if (imprimir) imprimir.after(b)
       else seguir.before(b)
     }
+    // Como hasta v0.7.1: cualquier otro botón que diga exactamente «Imprimir» (otro modal de fin de venta).
+    for (const imprimir of document.querySelectorAll("button")) {
+      if (texto(imprimir) !== "Imprimir" || propio(imprimir)) continue
+      const caja = imprimir.parentElement
+      if (!caja || caja.querySelector("." + CLASE_POS_MODAL)) continue
+      const b = clonarBoton(imprimir, "Imprimir tirilla")
+      b.classList.add(CLASE_POS_MODAL)
+      b.addEventListener("click", async (ev) => {
+        ev.preventDefault()
+        ev.stopPropagation()
+        const modal = imprimir.closest("[role='dialog'], .modal, [class*='modal']") || caja
+        const numeroModal = (modal.innerText.match(/\b\d{4,5}-\d{8}\b/) || [""])[0]
+        const r = await idDeFacturaPos(imprimir)
+        if (!r) {
+          alert("No se pudo leer la factura de esta venta. Imprímala desde Ingresos → Historial de ventas.")
+          return
+        }
+        abrirTirilla(r.id, numeroModal || r.numero)
+      })
+      imprimir.after(b)
+    }
   }
 
   function ubicarEnPos() {
