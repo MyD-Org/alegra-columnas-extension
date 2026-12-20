@@ -363,27 +363,51 @@
 
   const CLASE_POS_MODAL = "civa-tirilla-pos-modal"
 
-  /** Botones «Imprimir» con texto del POS (el del modal de fin de venta). */
+  const texto = (el) => (el.textContent || "").replace(/\s+/g, " ").trim()
+  const BOTONES = "button, [role='button']"
+  const propio = (el) => !!el.closest("[class*='civa-']")
+
+  /** Botón de imprimir de Alegra: dice «Imprimir…» o es solo el ícono de la impresora. */
+  const esImprimirPos = (b) =>
+    !propio(b) &&
+    !/tirilla/i.test(texto(b)) &&
+    (/^imprimir\b/i.test(texto(b)) || !!b.querySelector("[class*='printer']"))
+
+  /**
+   * Modal de fin de venta del POS («Imprimir» / «Seguir vendiendo»). Se ubica por «Seguir
+   * vendiendo», que es lo estable: el de imprimir puede ser texto o solo ícono. La tirilla va
+   * al lado del de imprimir; si no se encuentra, antes de «Seguir vendiendo».
+   */
   function ubicarEnModalPos() {
-    for (const imprimir of document.querySelectorAll("button")) {
-      if (imprimir.textContent.trim() !== "Imprimir" || imprimir.closest("[class*='civa-']")) continue
-      const caja = imprimir.parentElement
+    for (const seguir of document.querySelectorAll(BOTONES)) {
+      if (propio(seguir) || !/^seguir vendiendo$/i.test(texto(seguir))) continue
+      // Sube desde «Seguir vendiendo» hasta el primer contenedor que tenga el de imprimir.
+      let imprimir = null
+      let contenedor = seguir.parentElement
+      for (let i = 0; contenedor && i < 8 && !imprimir; i++, contenedor = contenedor.parentElement) {
+        imprimir = [...contenedor.querySelectorAll(BOTONES)].find(esImprimirPos) || null
+        if (contenedor.matches("[role='dialog'], .modal, [class*='modal']")) break
+      }
+      const ancla = imprimir || seguir
+      const caja = ancla.parentElement
       if (!caja || caja.querySelector("." + CLASE_POS_MODAL)) continue
-      const b = clonarBoton(imprimir, "Imprimir tirilla")
+      const modelo = imprimir && texto(imprimir) ? imprimir : seguir
+      const b = clonarBoton(modelo, "Imprimir tirilla")
       b.classList.add(CLASE_POS_MODAL)
       b.addEventListener("click", async (ev) => {
         ev.preventDefault()
         ev.stopPropagation()
-        const contenedor = imprimir.closest("[role='dialog'], .modal, [class*='modal']") || caja
-        const numeroModal = (contenedor.innerText.match(/\b\d{4,5}-\d{8}\b/) || [""])[0]
-        const r = await idDeFacturaPos(imprimir)
+        const modal = ancla.closest("[role='dialog'], .modal, [class*='modal']") || contenedor || caja
+        const numeroModal = (modal.innerText.match(/\b\d{4,5}-\d{8}\b/) || [""])[0]
+        const r = await idDeFacturaPos(ancla)
         if (!r) {
           alert("No se pudo leer la factura de esta venta. Imprímala desde Ingresos → Historial de ventas.")
           return
         }
         abrirTirilla(r.id, numeroModal || r.numero)
       })
-      imprimir.after(b)
+      if (imprimir) imprimir.after(b)
+      else seguir.before(b)
     }
   }
 
