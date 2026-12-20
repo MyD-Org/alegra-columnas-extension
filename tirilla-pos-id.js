@@ -23,6 +23,20 @@
     return null
   }
 
+  /** Busca la factura en el estado del componente (hooks useState: lista enlazada). */
+  function facturaEnEstado(fibra) {
+    let gancho = fibra.memoizedState
+    for (let j = 0; gancho && typeof gancho === "object" && j < 40; j++, gancho = gancho.next) {
+      const v = gancho.memoizedState
+      if (esFactura(v)) return v
+      if (v && typeof v === "object" && !Array.isArray(v) && !v.$$typeof) {
+        const f = facturaEn(v)
+        if (f) return f
+      }
+    }
+    return null
+  }
+
   document.addEventListener("civa-tirilla-pedir-id", (e) => {
     const desde = e.target
     if (!(desde instanceof Element)) return
@@ -30,8 +44,7 @@
     let fibra = clave && desde[clave]
     for (let i = 0; fibra && i < 120; i++, fibra = fibra.return) {
       const props = fibra.memoizedProps
-      if (!props || typeof props !== "object") continue
-      const f = facturaEn(props)
+      const f = (props && typeof props === "object" && facturaEn(props)) || facturaEnEstado(fibra)
       if (f) {
         desde.setAttribute("data-civa-id", String(f.id))
         const numero = f.numberTemplate && f.numberTemplate.fullNumber
